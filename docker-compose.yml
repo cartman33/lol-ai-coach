@@ -23,7 +23,7 @@ services:
 
   # 2. 키바나 (데이터 눈으로 보는 도구)
   kibana:
-    image: docker.elastic.co/kibana/kibana:8.11.1
+    image: docker.elastidocker-compose up -dc.co/kibana/kibana:8.11.1
     container_name: kibana-container
     ports:
       - "5601:5601" # 인터넷 창으로 접속할 문

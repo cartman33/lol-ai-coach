@@ -27,8 +27,8 @@ public class AiCoachingService {
     @Value("${gemini.api.key:}")
     private String geminiApiKey;
 
-    // 가장 안정적인 gemini-pro 모델로 변경
-    private static final String GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent";
+    // 사용자님 목록에 확실히 존재하는 'gemini-2.0-flash' 모델 사용
+    private static final String GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
 
     public String generateCoaching(Integer myChampionId, Integer enemyChampionId,
                                    double winRate, int totalGames,
