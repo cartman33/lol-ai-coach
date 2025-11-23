@@ -1,0 +1,272 @@
+package com.hoseo.lol_ai_coach.service;
+
+import com.hoseo.lol_ai_coach.entity.MatchData;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
+import org.springframework.data.elasticsearch.core.SearchHit;
+import org.springframework.data.elasticsearch.core.SearchHits;
+import org.springframework.data.elasticsearch.core.query.Criteria;
+import org.springframework.data.elasticsearch.core.query.CriteriaQuery;
+import org.springframework.stereotype.Service;
+
+import java.util.*;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AnalysisService {
+    
+    private final ElasticsearchOperations elasticsearchOperations;
+    
+    /**
+     * 내 챔피언 풀 중에서 상대 챔피언에 대한 승률이 가장 높은 챔피언을 추천합니다.
+     * 절대 규칙: 오직 Elasticsearch에 저장된 실제 데이터만을 기반으로 계산합니다.
+     * 데이터가 없으면 totalGames=0인 RecommendationResult를 반환합니다. 절대 에러를 내지 않습니다.
+     * 
+     * @param myChampionPool 내 챔피언 풀 (챔피언 ID 리스트)
+     * @param enemyChampionId 상대 챔피언 ID
+     * @return 추천 결과 (챔피언 ID, 승률, 게임 수 등). 데이터가 없으면 totalGames=0인 객체 반환
+     */
+    public RecommendationResult recommendChampion(List<Integer> myChampionPool, Integer enemyChampionId) {
+        if (myChampionPool == null || myChampionPool.isEmpty()) {
+            log.warn("챔피언 풀이 비어있습니다.");
+            return RecommendationResult.builder()
+                    .recommendedChampionId(null)
+                    .winRate(0.0)
+                    .totalGames(0)
+                    .wins(0)
+                    .losses(0)
+                    .averageKills(0.0)
+                    .averageDeaths(0.0)
+                    .averageAssists(0.0)
+                    .build();
+        }
+        
+        if (enemyChampionId == null) {
+            log.warn("상대 챔피언 ID가 없습니다.");
+            return RecommendationResult.builder()
+                    .recommendedChampionId(null)
+                    .winRate(0.0)
+                    .totalGames(0)
+                    .wins(0)
+                    .losses(0)
+                    .averageKills(0.0)
+                    .averageDeaths(0.0)
+                    .averageAssists(0.0)
+                    .build();
+        }
+        
+        Map<Integer, ChampionStats> statsMap = new HashMap<>();
+        
+        // 각 챔피언에 대해 승률 계산 (실제 데이터만 사용)
+        for (Integer myChampionId : myChampionPool) {
+            ChampionStats stats = calculateWinRate(myChampionId, enemyChampionId);
+            if (stats != null && stats.getTotalGames() > 0) {
+                statsMap.put(myChampionId, stats);
+            }
+        }
+        
+        // 데이터가 없으면 totalGames=0인 객체 반환 (에러 방지)
+        if (statsMap.isEmpty()) {
+            log.info("매치 데이터가 없습니다. totalGames=0인 결과를 반환합니다.");
+            // 첫 번째 챔피언을 기본값으로 사용 (UI 표시용)
+            Integer firstChampionId = myChampionPool.get(0);
+            return RecommendationResult.builder()
+                    .recommendedChampionId(firstChampionId)
+                    .winRate(0.0)
+                    .totalGames(0)
+                    .wins(0)
+                    .losses(0)
+                    .averageKills(0.0)
+                    .averageDeaths(0.0)
+                    .averageAssists(0.0)
+                    .build();
+        }
+        
+        // 승률이 가장 높은 챔피언 찾기
+        Optional<Map.Entry<Integer, ChampionStats>> bestEntry = statsMap.entrySet().stream()
+            .max(Comparator.comparingDouble(entry -> entry.getValue().getWinRate()));
+        
+        if (bestEntry.isPresent()) {
+            Map.Entry<Integer, ChampionStats> entry = bestEntry.get();
+            return RecommendationResult.builder()
+                .recommendedChampionId(entry.getKey())
+                .winRate(entry.getValue().getWinRate())
+                .totalGames(entry.getValue().getTotalGames())
+                .wins(entry.getValue().getWins())
+                .losses(entry.getValue().getLosses())
+                .averageKills(entry.getValue().getAverageKills())
+                .averageDeaths(entry.getValue().getAverageDeaths())
+                .averageAssists(entry.getValue().getAverageAssists())
+                .build();
+        }
+        
+        // 예외 상황: 첫 번째 챔피언을 기본값으로 반환
+        Integer firstChampionId = myChampionPool.get(0);
+        return RecommendationResult.builder()
+                .recommendedChampionId(firstChampionId)
+                .winRate(0.0)
+                .totalGames(0)
+                .wins(0)
+                .losses(0)
+                .averageKills(0.0)
+                .averageDeaths(0.0)
+                .averageAssists(0.0)
+                .build();
+    }
+    
+    /**
+     * 특정 챔피언 매치업의 승률을 계산합니다.
+     */
+    private ChampionStats calculateWinRate(Integer myChampionId, Integer enemyChampionId) {
+        // Spring Data Elasticsearch 5.x의 Criteria와 CriteriaQuery를 사용
+        // nested 필드에 대한 쿼리는 복잡하므로, 모든 매치를 가져온 후 Java에서 필터링
+        
+        try {
+            // Criteria를 사용하여 쿼리 생성
+            // nested 필드에 대한 직접적인 쿼리는 복잡하므로,
+            // 모든 매치를 가져온 후 Java에서 필터링하는 방식 사용
+            Criteria criteria = Criteria.where("matchId").exists();
+            
+            // CriteriaQuery 생성 및 최대 결과 수 설정
+            CriteriaQuery query = new CriteriaQuery(criteria);
+            query.setMaxResults(10000);
+            
+            SearchHits<MatchData> searchHits = elasticsearchOperations.search(query, MatchData.class);
+            
+            return calculateWinRateFromHits(searchHits, myChampionId, enemyChampionId);
+        } catch (Exception e) {
+            log.error("승률 계산 중 오류 발생: {}", e.getMessage(), e);
+            return null;
+        }
+    }
+    
+    /**
+     * SearchHits에서 승률을 계산합니다.
+     */
+    private ChampionStats calculateWinRateFromHits(SearchHits<MatchData> searchHits, 
+                                                   Integer myChampionId, Integer enemyChampionId) {
+        int totalGames = 0;
+        int wins = 0;
+        double totalKills = 0;
+        double totalDeaths = 0;
+        double totalAssists = 0;
+        
+        for (SearchHit<MatchData> hit : searchHits) {
+            MatchData match = hit.getContent();
+            if (match.getParticipants() == null) {
+                continue;
+            }
+            
+            // 내 챔피언과 상대 챔피언이 모두 있는지 확인
+            boolean hasMyChampion = false;
+            boolean hasEnemyChampion = false;
+            Integer myTeamId = null;
+            Integer enemyTeamId = null;
+            
+            for (MatchData.Participant p : match.getParticipants()) {
+                if (p.getChampionId().equals(myChampionId)) {
+                    hasMyChampion = true;
+                    myTeamId = p.getTeamId();
+                }
+                if (p.getChampionId().equals(enemyChampionId)) {
+                    hasEnemyChampion = true;
+                    enemyTeamId = p.getTeamId();
+                }
+            }
+            
+            // 두 챔피언이 모두 없으면 스킵
+            if (!hasMyChampion || !hasEnemyChampion) {
+                continue;
+            }
+            
+            // 같은 팀이면 스킵
+            if (myTeamId != null && enemyTeamId != null && myTeamId.equals(enemyTeamId)) {
+                continue;
+            }
+            
+            // 내 챔피언의 승리 여부 확인
+            for (MatchData.Participant p : match.getParticipants()) {
+                if (p.getChampionId().equals(myChampionId) && p.getTeamId().equals(myTeamId)) {
+                    totalGames++;
+                    if (Boolean.TRUE.equals(p.getWin())) {
+                        wins++;
+                    }
+                    totalKills += p.getKills();
+                    totalDeaths += p.getDeaths();
+                    totalAssists += p.getAssists();
+                    break;
+                }
+            }
+        }
+        
+        if (totalGames == 0) {
+            return null;
+        }
+        
+        double winRate = (double) wins / totalGames * 100;
+        
+        return ChampionStats.builder()
+            .totalGames(totalGames)
+            .wins(wins)
+            .losses(totalGames - wins)
+            .winRate(winRate)
+            .averageKills(totalGames > 0 ? totalKills / totalGames : 0)
+            .averageDeaths(totalGames > 0 ? totalDeaths / totalGames : 0)
+            .averageAssists(totalGames > 0 ? totalAssists / totalGames : 0)
+            .build();
+    }
+    
+    /**
+     * 전체 데이터베이스에서 수집된 총 게임 수와 티어 정보를 조회합니다.
+     * 
+     * @return 총 게임 수
+     */
+    public int getTotalMatchCount() {
+        try {
+            Criteria criteria = Criteria.where("matchId").exists();
+            CriteriaQuery query = new CriteriaQuery(criteria);
+            query.setMaxResults(10000);
+            
+            SearchHits<MatchData> searchHits = elasticsearchOperations.search(query, MatchData.class);
+            return (int) searchHits.getTotalHits();
+        } catch (Exception e) {
+            log.error("총 매치 수 조회 중 오류 발생", e);
+            return 0;
+        }
+    }
+    
+    /**
+     * 챔피언 통계 정보
+     */
+    @lombok.Data
+    @lombok.Builder
+    public static class ChampionStats {
+        private int totalGames;
+        private int wins;
+        private int losses;
+        private double winRate;
+        private double averageKills;
+        private double averageDeaths;
+        private double averageAssists;
+    }
+    
+    /**
+     * 추천 결과
+     */
+    @lombok.Data
+    @lombok.Builder
+    public static class RecommendationResult {
+        private Integer recommendedChampionId;
+        private double winRate;
+        private int totalGames;
+        private int wins;
+        private int losses;
+        private double averageKills;
+        private double averageDeaths;
+        private double averageAssists;
+        private String sampleInfo; // 표본 정보 (예: "챌린저/그랜드마스터/마스터 구간 총 N게임 분석")
+    }
+}
+

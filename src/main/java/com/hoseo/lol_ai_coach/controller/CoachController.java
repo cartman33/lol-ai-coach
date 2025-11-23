@@ -1,0 +1,213 @@
+package com.hoseo.lol_ai_coach.controller;
+
+import com.hoseo.lol_ai_coach.dto.ChampionDto;
+import com.hoseo.lol_ai_coach.dto.RecommendationDto;
+import com.hoseo.lol_ai_coach.service.AiCoachingService;
+import com.hoseo.lol_ai_coach.service.AnalysisService;
+import com.hoseo.lol_ai_coach.util.ChampionUtil;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Slf4j
+@Controller
+@RequiredArgsConstructor
+public class CoachController {
+    
+    private final AnalysisService analysisService;
+    private final AiCoachingService aiCoachingService;
+    
+    /**
+     * 메인 페이지 (입력 화면)
+     */
+    @GetMapping("/")
+    public String index(Model model) {
+        // 모든 챔피언 목록을 ChampionDto 리스트로 전달
+        List<ChampionDto> champions = ChampionUtil.getAllChampionsDto();
+        model.addAttribute("champions", champions);
+        return "index";
+    }
+    
+    /**
+     * 챔피언 목록 API (JSON)
+     */
+    @GetMapping("/api/champions")
+    @ResponseBody
+    public ResponseEntity<List<ChampionDto>> getChampions() {
+        return ResponseEntity.ok(ChampionUtil.getAllChampionsDto());
+    }
+    
+    /**
+     * 챔피언 추천 요청 처리
+     */
+    @PostMapping("/recommend")
+    public String recommend(
+            @RequestParam("myChampionPool") String myChampionPoolStr,
+            @RequestParam("enemyChampionId") Integer enemyChampionId,
+            Model model) {
+        
+        try {
+            // 챔피언 풀 문자열을 리스트로 변환 (쉼표로 구분)
+            List<Integer> myChampionPool = Arrays.stream(myChampionPoolStr.split(","))
+                .map(String::trim)
+                .map(Integer::parseInt)
+                .collect(Collectors.toList());
+            
+            log.info("추천 요청 - 내 챔피언 풀: {}, 상대 챔피언: {}", myChampionPool, enemyChampionId);
+            
+            // 모든 챔피언 풀에 대한 결과 계산
+            Map<Integer, AnalysisService.RecommendationResult> allResults = new LinkedHashMap<>();
+            
+            for (Integer myChampionId : myChampionPool) {
+                List<Integer> singlePool = Collections.singletonList(myChampionId);
+                AnalysisService.RecommendationResult result = analysisService.recommendChampion(
+                    singlePool, enemyChampionId);
+                
+                // result는 이제 항상 null이 아닌 객체를 반환 (totalGames=0일 수 있음)
+                allResults.put(myChampionId, result);
+            }
+            
+            // allResults는 항상 비어있지 않음 (최소한 totalGames=0인 결과 포함)
+            if (!allResults.isEmpty()) {
+                // 전체 데이터베이스의 총 게임 수 조회 (표본 정보용)
+                int totalMatchCount = analysisService.getTotalMatchCount();
+                String sampleInfo = String.format("표본: 챌린저/그랜드마스터/마스터 구간 총 %d게임 분석", totalMatchCount);
+                
+                // 가장 승률이 높은 챔피언 찾기
+                Optional<Map.Entry<Integer, AnalysisService.RecommendationResult>> bestEntry = 
+                    allResults.entrySet().stream()
+                        .max(Comparator.comparingDouble(entry -> entry.getValue().getWinRate()));
+                
+                if (bestEntry.isPresent()) {
+                    AnalysisService.RecommendationResult bestResult = bestEntry.get().getValue();
+                    Integer recommendedChampionId = bestResult.getRecommendedChampionId();
+                    
+                    // AI 코칭 생성
+                    String aiCoaching = aiCoachingService.generateCoaching(
+                        recommendedChampionId,
+                        enemyChampionId,
+                        bestResult.getWinRate(),
+                        bestResult.getTotalGames(),
+                        bestResult.getAverageKills(),
+                        bestResult.getAverageDeaths(),
+                        bestResult.getAverageAssists()
+                    );
+                    
+                    // RecommendationDto 생성
+                    RecommendationDto recommendationDto = RecommendationDto.builder()
+                        .championId(recommendedChampionId)
+                        .championName(ChampionUtil.getChampionName(recommendedChampionId))
+                        .championKey(ChampionUtil.getChampionKey(recommendedChampionId))
+                        .winRate(bestResult.getWinRate())
+                        .totalGames(bestResult.getTotalGames())
+                        .wins(bestResult.getWins())
+                        .losses(bestResult.getLosses())
+                        .averageKills(bestResult.getAverageKills())
+                        .averageDeaths(bestResult.getAverageDeaths())
+                        .averageAssists(bestResult.getAverageAssists())
+                        .aiCoachingText(aiCoaching != null ? aiCoaching : "AI 코칭을 생성할 수 없습니다.")
+                        .sampleInfo(sampleInfo)
+                        .build();
+                    
+                    // 모든 결과를 DTO로 변환
+                    List<RecommendationDto> allResultsDto = new ArrayList<>();
+                    for (Map.Entry<Integer, AnalysisService.RecommendationResult> entry : allResults.entrySet()) {
+                        Integer champId = entry.getKey();
+                        AnalysisService.RecommendationResult result = entry.getValue();
+                        
+                        // 각 결과에 대한 AI 코칭 생성
+                        String coaching = aiCoachingService.generateCoaching(
+                            champId,
+                            enemyChampionId,
+                            result.getWinRate(),
+                            result.getTotalGames(),
+                            result.getAverageKills(),
+                            result.getAverageDeaths(),
+                            result.getAverageAssists()
+                        );
+                        
+                        RecommendationDto dto = RecommendationDto.builder()
+                            .championId(champId)
+                            .championName(ChampionUtil.getChampionName(champId))
+                            .championKey(ChampionUtil.getChampionKey(champId))
+                            .winRate(result.getWinRate())
+                            .totalGames(result.getTotalGames())
+                            .wins(result.getWins())
+                            .losses(result.getLosses())
+                            .averageKills(result.getAverageKills())
+                            .averageDeaths(result.getAverageDeaths())
+                            .averageAssists(result.getAverageAssists())
+                            .aiCoachingText(coaching != null ? coaching : "AI 코칭을 생성할 수 없습니다.")
+                            .sampleInfo(sampleInfo)
+                            .build();
+                        
+                        allResultsDto.add(dto);
+                    }
+                    
+                    // 상대 챔피언 정보도 추가
+                    String enemyChampionName = ChampionUtil.getChampionName(enemyChampionId);
+                    String enemyChampionKey = ChampionUtil.getChampionKey(enemyChampionId);
+                    
+                    model.addAttribute("recommendation", recommendationDto);
+                    model.addAttribute("allResults", allResultsDto);
+                    model.addAttribute("myChampionPool", myChampionPool);
+                    model.addAttribute("enemyChampionId", enemyChampionId);
+                    model.addAttribute("enemyChampionName", enemyChampionName);
+                    model.addAttribute("enemyChampionKey", enemyChampionKey);
+                    
+                    log.info("추천 완료 - 챔피언 ID: {}, 이름: {}, 승률: {}%", 
+                        recommendedChampionId, recommendationDto.getChampionName(), bestResult.getWinRate());
+                } else {
+                    model.addAttribute("error", "추천 결과를 찾을 수 없습니다.");
+                }
+            } else {
+                model.addAttribute("error", "추천 결과를 찾을 수 없습니다. 데이터가 부족할 수 있습니다.");
+                log.warn("추천 결과 없음");
+            }
+            
+        } catch (Exception e) {
+            log.error("추천 처리 중 오류 발생", e);
+            model.addAttribute("error", "오류가 발생했습니다: " + e.getMessage());
+        }
+        
+        return "result";
+    }
+    
+    
+    /**
+     * 추천 API (REST)
+     */
+    @PostMapping("/api/recommend")
+    @ResponseBody
+    public ResponseEntity<?> recommendApi(
+            @RequestParam("myChampionPool") String myChampionPoolStr,
+            @RequestParam("enemyChampionId") Integer enemyChampionId) {
+        
+        try {
+            List<Integer> myChampionPool = Arrays.stream(myChampionPoolStr.split(","))
+                .map(String::trim)
+                .map(Integer::parseInt)
+                .collect(Collectors.toList());
+            
+            AnalysisService.RecommendationResult result = analysisService.recommendChampion(
+                myChampionPool, enemyChampionId);
+            
+            if (result != null) {
+                return ResponseEntity.ok(result);
+            } else {
+                return ResponseEntity.notFound().build();
+            }
+        } catch (Exception e) {
+            log.error("추천 API 처리 중 오류 발생", e);
+            return ResponseEntity.internalServerError()
+                .body("오류가 발생했습니다: " + e.getMessage());
+        }
+    }
+}
+

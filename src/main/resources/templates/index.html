@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LoL AI Coach - 챔피언 추천</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 2rem 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .main-container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 3rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .title {
+            text-align: center;
+            color: #667eea;
+            font-weight: bold;
+            margin-bottom: 1rem;
+            font-size: 2.5rem;
+        }
+        .subtitle {
+            text-align: center;
+            color: #6c757d;
+            margin-bottom: 2rem;
+            font-size: 1.1rem;
+        }
+        .section-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+        }
+        .search-box {
+            margin-bottom: 1.5rem;
+        }
+        .champion-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 1rem;
+            max-height: 400px;
+            overflow-y: auto;
+            padding: 1rem;
+            background: #f8f9fa;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+        }
+        .champion-item {
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .champion-item:hover {
+            transform: scale(1.1);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+        .champion-item.selected {
+            border: 4px solid #667eea;
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.5);
+        }
+        .champion-item.enemy-selected {
+            border: 4px solid #dc3545;
+            box-shadow: 0 0 20px rgba(220, 53, 69, 0.5);
+        }
+        .champion-image {
+            width: 100%;
+            height: 80px;
+            object-fit: cover;
+            display: block;
+        }
+        .champion-name {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            font-size: 0.7rem;
+            padding: 0.2rem;
+            text-align: center;
+            font-weight: 600;
+        }
+        .selected-champions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+        .selected-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: #667eea;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.9rem;
+        }
+        .selected-badge .remove-btn {
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 10px;
+            padding: 0.75rem 2rem;
+            font-weight: 600;
+            font-size: 1.1rem;
+            transition: transform 0.2s, box-shadow 0.2s;
+            width: 100%;
+            margin-top: 2rem;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .loading-spinner {
+            display: none;
+            text-align: center;
+            margin-top: 1rem;
+        }
+        .loading-spinner.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="main-container">
+            <h1 class="title">
+                <i class="bi bi-trophy-fill"></i> LoL AI Coach
+            </h1>
+            <p class="subtitle">나만의 챔피언 풀로 상대를 카운터하세요!</p>
+            
+            <form id="recommendForm" th:action="@{/recommend}" method="post">
+                <!-- 내 챔피언 풀 선택 -->
+                <div class="mb-4">
+                    <div class="section-title">
+                        <i class="bi bi-people-fill"></i> 내 챔피언 풀 (여러 명 선택 가능)
+                    </div>
+                    <div class="search-box">
+                        <input 
+                            type="text" 
+                            class="form-control" 
+                            id="myChampionSearch"
+                            placeholder="챔피언 이름으로 검색..."
+                            onkeyup="filterChampions('myChampionGrid', this.value)"
+                        >
+                    </div>
+                    <div class="champion-grid" id="myChampionGrid">
+                        <!-- 챔피언 그리드가 JavaScript로 동적 생성됨 -->
+                    </div>
+                    <div class="selected-champions" id="mySelectedChampions">
+                        <!-- 선택된 챔피언이 여기에 표시됨 -->
+                    </div>
+                    <input type="hidden" id="myChampionPool" name="myChampionPool" required>
+                </div>
+                
+                <!-- 상대 챔피언 선택 -->
+                <div class="mb-4">
+                    <div class="section-title">
+                        <i class="bi bi-shield-fill"></i> 상대 챔피언 (단일 선택)
+                    </div>
+                    <div class="search-box">
+                        <input 
+                            type="text" 
+                            class="form-control" 
+                            id="enemyChampionSearch"
+                            placeholder="챔피언 이름으로 검색..."
+                            onkeyup="filterChampions('enemyChampionGrid', this.value)"
+                        >
+                    </div>
+                    <div class="champion-grid" id="enemyChampionGrid">
+                        <!-- 챔피언 그리드가 JavaScript로 동적 생성됨 -->
+                    </div>
+                    <div id="enemySelectedChampion" class="selected-champions">
+                        <!-- 선택된 상대 챔피언이 여기에 표시됨 -->
+                    </div>
+                    <input type="hidden" id="enemyChampionId" name="enemyChampionId" required>
+                </div>
+                
+                <button type="submit" class="btn btn-primary" id="recommendBtn">
+                    <i class="bi bi-search"></i> 추천 받기
+                </button>
+                
+                <div class="loading-spinner" id="loadingSpinner">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">로딩 중...</span>
+                    </div>
+                    <p class="mt-2">데이터를 수집하고 분석 중입니다. 잠시만 기다려주세요...</p>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script th:inline="javascript">
+        // Thymeleaf에서 챔피언 데이터 가져오기
+        const champions = /*[[${champions}]]*/ [];
+        
+        // 선택된 챔피언들
+        let mySelectedChampions = [];
+        let enemySelectedChampion = null;
+        
+        // 챔피언 그리드 생성
+        function createChampionGrid(containerId, isEnemy = false) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            
+            champions.forEach(champion => {
+                const item = document.createElement('div');
+                item.className = 'champion-item';
+                item.dataset.championId = champion.id;
+                item.dataset.championName = champion.name.toLowerCase();
+                
+                const img = document.createElement('img');
+                img.src = `https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/${champion.key}.png`;
+                img.className = 'champion-image';
+                img.alt = champion.name;
+                img.onerror = function() {
+                    this.src = 'https://ddragon.leagueoflegends.com/cdn/img/champion/champion-placeholder.png';
+                };
+                
+                const nameDiv = document.createElement('div');
+                nameDiv.className = 'champion-name';
+                nameDiv.textContent = champion.name;
+                
+                item.appendChild(img);
+                item.appendChild(nameDiv);
+                
+                item.onclick = () => {
+                    if (isEnemy) {
+                        selectEnemyChampion(champion.id, champion.name);
+                    } else {
+                        toggleMyChampion(champion.id, champion.name);
+                    }
+                };
+                
+                container.appendChild(item);
+            });
+        }
+        
+        // 내 챔피언 선택/해제
+        function toggleMyChampion(id, name) {
+            const index = mySelectedChampions.findIndex(c => c.id === id);
+            if (index === -1) {
+                mySelectedChampions.push({ id: id, name: name });
+            } else {
+                mySelectedChampions.splice(index, 1);
+            }
+            updateMyChampionDisplay();
+        }
+        
+        // 상대 챔피언 선택
+        function selectEnemyChampion(id, name) {
+            enemySelectedChampion = { id: id, name: name };
+            updateEnemyChampionDisplay();
+        }
+        
+        // 내 챔피언 표시 업데이트
+        function updateMyChampionDisplay() {
+            const container = document.getElementById('mySelectedChampions');
+            container.innerHTML = '';
+            
+            mySelectedChampions.forEach(champion => {
+                const badge = document.createElement('div');
+                badge.className = 'selected-badge';
+                badge.innerHTML = champion.name + 
+                    ' <span class="remove-btn" onclick="removeMyChampion(' + champion.id + ')">×</span>';
+                container.appendChild(badge);
+            });
+            
+            // 그리드에서 선택 상태 업데이트
+            document.querySelectorAll('#myChampionGrid .champion-item').forEach(item => {
+                const id = parseInt(item.dataset.championId);
+                if (mySelectedChampions.some(c => c.id === id)) {
+                    item.classList.add('selected');
+                } else {
+                    item.classList.remove('selected');
+                }
+            });
+            
+            // hidden input 업데이트 (중요!)
+            const poolInput = document.getElementById('myChampionPool');
+            if (poolInput) {
+                poolInput.value = mySelectedChampions.map(c => c.id).join(',');
+            }
+            
+            updateRecommendButton();
+        }
+        
+        // 상대 챔피언 표시 업데이트
+        function updateEnemyChampionDisplay() {
+            const container = document.getElementById('enemySelectedChampion');
+            container.innerHTML = '';
+            
+            if (enemySelectedChampion) {
+                const badge = document.createElement('div');
+                badge.className = 'selected-badge';
+                badge.style.background = '#dc3545';
+                badge.innerHTML = enemySelectedChampion.name + 
+                    ' <span class="remove-btn" onclick="removeEnemyChampion()">×</span>';
+                container.appendChild(badge);
+            }
+            
+            // 그리드에서 선택 상태 업데이트
+            document.querySelectorAll('#enemyChampionGrid .champion-item').forEach(item => {
+                const id = parseInt(item.dataset.championId);
+                if (enemySelectedChampion && enemySelectedChampion.id === id) {
+                    item.classList.add('enemy-selected');
+                } else {
+                    item.classList.remove('enemy-selected');
+                }
+            });
+            
+            // hidden input 업데이트 (중요!)
+            const enemyInput = document.getElementById('enemyChampionId');
+            if (enemyInput) {
+                enemyInput.value = enemySelectedChampion ? enemySelectedChampion.id : '';
+            }
+            
+            updateRecommendButton();
+        }
+        
+        // 내 챔피언 제거
+        function removeMyChampion(id) {
+            mySelectedChampions = mySelectedChampions.filter(c => c.id !== id);
+            updateMyChampionDisplay();
+        }
+        
+        // 상대 챔피언 제거
+        function removeEnemyChampion() {
+            enemySelectedChampion = null;
+            updateEnemyChampionDisplay();
+        }
+        
+        // 검색 필터
+        function filterChampions(gridId, searchTerm) {
+            const items = document.querySelectorAll(`#${gridId} .champion-item`);
+            const term = searchTerm.toLowerCase();
+            
+            items.forEach(item => {
+                const name = item.dataset.championName;
+                if (name.includes(term)) {
+                    item.style.display = 'block';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        }
+        
+        // 추천 버튼 상태 업데이트
+        function updateRecommendButton() {
+            const btn = document.getElementById('recommendBtn');
+            const hasMyChampions = mySelectedChampions.length > 0;
+            const hasEnemyChampion = enemySelectedChampion !== null;
+            
+            btn.disabled = !(hasMyChampions && hasEnemyChampion);
+        }
+        
+        // 폼 제출
+        document.getElementById('recommendForm').addEventListener('submit', function(e) {
+            // 값 확인 및 디버깅
+            const poolValue = document.getElementById('myChampionPool').value;
+            const enemyValue = document.getElementById('enemyChampionId').value;
+            
+            console.log('제출 전 확인:', {
+                myChampionPool: poolValue,
+                enemyChampionId: enemyValue,
+                mySelectedCount: mySelectedChampions.length,
+                enemySelected: enemySelectedChampion
+            });
+            
+            if (mySelectedChampions.length === 0 || enemySelectedChampion === null) {
+                e.preventDefault();
+                alert('내 챔피언 풀과 상대 챔피언을 모두 선택해주세요.');
+                return false;
+            }
+            
+            // 최종 확인: hidden input에 값이 있는지 확인
+            if (!poolValue || !enemyValue) {
+                e.preventDefault();
+                alert('선택한 챔피언 정보가 올바르지 않습니다. 다시 선택해주세요.');
+                // 강제로 값 설정
+                document.getElementById('myChampionPool').value = mySelectedChampions.map(c => c.id).join(',');
+                document.getElementById('enemyChampionId').value = enemySelectedChampion.id;
+                return false;
+            }
+            
+            // 로딩 스피너 표시
+            document.getElementById('loadingSpinner').classList.add('active');
+            document.getElementById('recommendBtn').disabled = true;
+        });
+        
+        // 페이지 로드 시 초기화
+        document.addEventListener('DOMContentLoaded', function() {
+            createChampionGrid('myChampionGrid', false);
+            createChampionGrid('enemyChampionGrid', true);
+            updateRecommendButton();
+        });
+    </script>
+</body>
+</html>
