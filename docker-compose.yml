@@ -1,7 +1,6 @@
 version: '3.8'
 
 services:
-  # 1. 엘라스틱서치 (데이터 저장소)
   es:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.11.1
     container_name: es-container
@@ -11,22 +10,21 @@ services:
       - discovery.type=single-node
       - bootstrap.memory_lock=true
       - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
-      - xpack.security.enabled=false # 실습용이라 보안 끔 (비번 없이 접속)
+      - xpack.security.enabled=false
     ulimits:
       memlock:
         soft: -1
         hard: -1
     ports:
-      - "9200:9200" # 스프링부트가 접속할 문
+      - "9200:9200"
     volumes:
       - es-data:/usr/share/elasticsearch/data
 
-  # 2. 키바나 (데이터 눈으로 보는 도구)
   kibana:
-    image: docker.elastidocker-compose up -dc.co/kibana/kibana:8.11.1
+    image: docker.elastic.co/kibana/kibana:8.11.1
     container_name: kibana-container
     ports:
-      - "5601:5601" # 인터넷 창으로 접속할 문
+      - "5601:5601"
     environment:
       - ELASTICSEARCH_HOSTS=http://es:9200
     depends_on:

@@ -34,6 +34,41 @@
             margin-bottom: 2rem;
             font-size: 1.1rem;
         }
+        .position-selector {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .position-btn {
+            border: 2px solid transparent;
+            border-radius: 12px;
+            background: #f8f9fa;
+            padding: 0.75rem 1.25rem;
+            min-width: 140px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.05);
+            font-weight: 600;
+            color: #495057;
+        }
+        .position-btn i {
+            display: block;
+            font-size: 1.6rem;
+            margin-bottom: 0.3rem;
+            color: #6c757d;
+        }
+        .position-btn.active {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.12);
+            color: #667eea;
+            box-shadow: 0 15px 25px rgba(102, 126, 234, 0.25);
+        }
+        .position-btn.active i {
+            color: #667eea;
+        }
         .section-title {
             font-size: 1.3rem;
             font-weight: 600;
@@ -151,6 +186,36 @@
             <p class="subtitle">나만의 챔피언 풀로 상대를 카운터하세요!</p>
             
             <form id="recommendForm" th:action="@{/recommend}" method="post">
+                <!-- 라인 선택 -->
+                <div class="mb-4">
+                    <div class="section-title">
+                        <i class="bi bi-geo-fill"></i> 내 주 포지션 선택
+                    </div>
+                    <div class="position-selector" id="positionSelector">
+                        <button type="button" class="position-btn" data-position="TOP">
+                            <i class="bi bi-caret-up-fill"></i>
+                            탑 (TOP)
+                        </button>
+                        <button type="button" class="position-btn" data-position="JUNGLE">
+                            <i class="bi bi-signpost-2-fill"></i>
+                            정글 (JUNGLE)
+                        </button>
+                        <button type="button" class="position-btn" data-position="MIDDLE">
+                            <i class="bi bi-diamond-fill"></i>
+                            미드 (MIDDLE)
+                        </button>
+                        <button type="button" class="position-btn" data-position="BOTTOM">
+                            <i class="bi bi-bullseye"></i>
+                            원딜 (BOTTOM)
+                        </button>
+                        <button type="button" class="position-btn" data-position="UTILITY">
+                            <i class="bi bi-life-preserver"></i>
+                            서폿 (UTILITY)
+                        </button>
+                    </div>
+                    <input type="hidden" id="myPositionInput" name="myPosition" required>
+                </div>
+                
                 <!-- 내 챔피언 풀 선택 -->
                 <div class="mb-4">
                     <div class="section-title">
@@ -219,6 +284,7 @@
         // 선택된 챔피언들
         let mySelectedChampions = [];
         let enemySelectedChampion = null;
+        let selectedPosition = null;
         
         // 챔피언 그리드 생성
         function createChampionGrid(containerId, isEnemy = false) {
@@ -372,8 +438,28 @@
             const btn = document.getElementById('recommendBtn');
             const hasMyChampions = mySelectedChampions.length > 0;
             const hasEnemyChampion = enemySelectedChampion !== null;
+            const hasPosition = !!selectedPosition;
             
-            btn.disabled = !(hasMyChampions && hasEnemyChampion);
+            btn.disabled = !(hasMyChampions && hasEnemyChampion && hasPosition);
+        }
+        
+        // 라인 선택 초기화
+        function initPositionSelector() {
+            const buttons = document.querySelectorAll('.position-btn');
+            buttons.forEach(btn => {
+                btn.addEventListener('click', () => selectPosition(btn.dataset.position));
+            });
+        }
+        
+        function selectPosition(position) {
+            selectedPosition = position;
+            document.getElementById('myPositionInput').value = position;
+            
+            document.querySelectorAll('.position-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.position === position);
+            });
+            
+            updateRecommendButton();
         }
         
         // 폼 제출
@@ -392,6 +478,12 @@
             if (mySelectedChampions.length === 0 || enemySelectedChampion === null) {
                 e.preventDefault();
                 alert('내 챔피언 풀과 상대 챔피언을 모두 선택해주세요.');
+                return false;
+            }
+            
+            if (!selectedPosition) {
+                e.preventDefault();
+                alert('라인을 선택해주세요.');
                 return false;
             }
             
@@ -414,6 +506,7 @@
         document.addEventListener('DOMContentLoaded', function() {
             createChampionGrid('myChampionGrid', false);
             createChampionGrid('enemyChampionGrid', true);
+            initPositionSelector();
             updateRecommendButton();
         });
     </script>

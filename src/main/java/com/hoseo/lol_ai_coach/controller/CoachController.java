@@ -50,6 +50,7 @@ public class CoachController {
     public String recommend(
             @RequestParam("myChampionPool") String myChampionPoolStr,
             @RequestParam("enemyChampionId") Integer enemyChampionId,
+            @RequestParam("myPosition") String myPosition,
             Model model) {
         
         try {
@@ -59,7 +60,7 @@ public class CoachController {
                 .map(Integer::parseInt)
                 .collect(Collectors.toList());
             
-            log.info("추천 요청 - 내 챔피언 풀: {}, 상대 챔피언: {}", myChampionPool, enemyChampionId);
+            log.info("추천 요청 - 라인: {}, 내 챔피언 풀: {}, 상대 챔피언: {}", myPosition, myChampionPool, enemyChampionId);
             
             // 모든 챔피언 풀에 대한 결과 계산
             Map<Integer, AnalysisService.RecommendationResult> allResults = new LinkedHashMap<>();
@@ -67,7 +68,7 @@ public class CoachController {
             for (Integer myChampionId : myChampionPool) {
                 List<Integer> singlePool = Collections.singletonList(myChampionId);
                 AnalysisService.RecommendationResult result = analysisService.recommendChampion(
-                    singlePool, enemyChampionId);
+                    singlePool, enemyChampionId, myPosition);
                 
                 // result는 이제 항상 null이 아닌 객체를 반환 (totalGames=0일 수 있음)
                 allResults.put(myChampionId, result);
@@ -96,7 +97,8 @@ public class CoachController {
                         bestResult.getTotalGames(),
                         bestResult.getAverageKills(),
                         bestResult.getAverageDeaths(),
-                        bestResult.getAverageAssists()
+                        bestResult.getAverageAssists(),
+                        myPosition
                     );
                     
                     // RecommendationDto 생성
@@ -129,7 +131,8 @@ public class CoachController {
                             result.getTotalGames(),
                             result.getAverageKills(),
                             result.getAverageDeaths(),
-                            result.getAverageAssists()
+                            result.getAverageAssists(),
+                            myPosition
                         );
                         
                         RecommendationDto dto = RecommendationDto.builder()
@@ -160,6 +163,7 @@ public class CoachController {
                     model.addAttribute("enemyChampionId", enemyChampionId);
                     model.addAttribute("enemyChampionName", enemyChampionName);
                     model.addAttribute("enemyChampionKey", enemyChampionKey);
+                    model.addAttribute("myPosition", myPosition);
                     
                     log.info("추천 완료 - 챔피언 ID: {}, 이름: {}, 승률: {}%", 
                         recommendedChampionId, recommendationDto.getChampionName(), bestResult.getWinRate());
@@ -187,7 +191,8 @@ public class CoachController {
     @ResponseBody
     public ResponseEntity<?> recommendApi(
             @RequestParam("myChampionPool") String myChampionPoolStr,
-            @RequestParam("enemyChampionId") Integer enemyChampionId) {
+            @RequestParam("enemyChampionId") Integer enemyChampionId,
+            @RequestParam(value = "myPosition", required = false) String myPosition) {
         
         try {
             List<Integer> myChampionPool = Arrays.stream(myChampionPoolStr.split(","))
@@ -196,7 +201,7 @@ public class CoachController {
                 .collect(Collectors.toList());
             
             AnalysisService.RecommendationResult result = analysisService.recommendChampion(
-                myChampionPool, enemyChampionId);
+                myChampionPool, enemyChampionId, myPosition);
             
             if (result != null) {
                 return ResponseEntity.ok(result);

@@ -28,7 +28,9 @@ public class AnalysisService {
      * @param enemyChampionId 상대 챔피언 ID
      * @return 추천 결과 (챔피언 ID, 승률, 게임 수 등). 데이터가 없으면 totalGames=0인 객체 반환
      */
-    public RecommendationResult recommendChampion(List<Integer> myChampionPool, Integer enemyChampionId) {
+    public RecommendationResult recommendChampion(List<Integer> myChampionPool,
+                                                  Integer enemyChampionId,
+                                                  String myPosition) {
         if (myChampionPool == null || myChampionPool.isEmpty()) {
             log.warn("챔피언 풀이 비어있습니다.");
             return RecommendationResult.builder()
@@ -58,10 +60,11 @@ public class AnalysisService {
         }
         
         Map<Integer, ChampionStats> statsMap = new HashMap<>();
+        String normalizedPosition = normalizePosition(myPosition);
         
         // 각 챔피언에 대해 승률 계산 (실제 데이터만 사용)
         for (Integer myChampionId : myChampionPool) {
-            ChampionStats stats = calculateWinRate(myChampionId, enemyChampionId);
+            ChampionStats stats = calculateWinRate(myChampionId, enemyChampionId, normalizedPosition);
             if (stats != null && stats.getTotalGames() > 0) {
                 statsMap.put(myChampionId, stats);
             }
@@ -119,7 +122,9 @@ public class AnalysisService {
     /**
      * 특정 챔피언 매치업의 승률을 계산합니다.
      */
-    private ChampionStats calculateWinRate(Integer myChampionId, Integer enemyChampionId) {
+    private ChampionStats calculateWinRate(Integer myChampionId,
+                                           Integer enemyChampionId,
+                                           String myPosition) {
         // Spring Data Elasticsearch 5.x의 Criteria와 CriteriaQuery를 사용
         // nested 필드에 대한 쿼리는 복잡하므로, 모든 매치를 가져온 후 Java에서 필터링
         
@@ -135,7 +140,7 @@ public class AnalysisService {
             
             SearchHits<MatchData> searchHits = elasticsearchOperations.search(query, MatchData.class);
             
-            return calculateWinRateFromHits(searchHits, myChampionId, enemyChampionId);
+            return calculateWinRateFromHits(searchHits, myChampionId, enemyChampionId, myPosition);
         } catch (Exception e) {
             log.error("승률 계산 중 오류 발생: {}", e.getMessage(), e);
             return null;
@@ -145,8 +150,10 @@ public class AnalysisService {
     /**
      * SearchHits에서 승률을 계산합니다.
      */
-    private ChampionStats calculateWinRateFromHits(SearchHits<MatchData> searchHits, 
-                                                   Integer myChampionId, Integer enemyChampionId) {
+    private ChampionStats calculateWinRateFromHits(SearchHits<MatchData> searchHits,
+                                                   Integer myChampionId,
+                                                   Integer enemyChampionId,
+                                                   String myPosition) {
         int totalGames = 0;
         int wins = 0;
         double totalKills = 0;
@@ -164,20 +171,29 @@ public class AnalysisService {
             boolean hasEnemyChampion = false;
             Integer myTeamId = null;
             Integer enemyTeamId = null;
+            MatchData.Participant myParticipant = null;
+            MatchData.Participant enemyParticipant = null;
             
             for (MatchData.Participant p : match.getParticipants()) {
                 if (p.getChampionId().equals(myChampionId)) {
                     hasMyChampion = true;
                     myTeamId = p.getTeamId();
+                    myParticipant = p;
                 }
                 if (p.getChampionId().equals(enemyChampionId)) {
                     hasEnemyChampion = true;
                     enemyTeamId = p.getTeamId();
+                    enemyParticipant = p;
                 }
             }
             
             // 두 챔피언이 모두 없으면 스킵
             if (!hasMyChampion || !hasEnemyChampion) {
+                continue;
+            }
+            
+            if (!matchesPositionFilter(myParticipant, myPosition)
+                || !matchesPositionFilter(enemyParticipant, myPosition)) {
                 continue;
             }
             
@@ -216,6 +232,25 @@ public class AnalysisService {
             .averageDeaths(totalGames > 0 ? totalDeaths / totalGames : 0)
             .averageAssists(totalGames > 0 ? totalAssists / totalGames : 0)
             .build();
+    }
+    
+    private String normalizePosition(String myPosition) {
+        if (myPosition == null) {
+            return null;
+        }
+        String trimmed = myPosition.trim();
+        return trimmed.isEmpty() ? null : trimmed.toUpperCase(Locale.ROOT);
+    }
+    
+    private boolean matchesPositionFilter(MatchData.Participant participant, String myPosition) {
+        if (participant == null) {
+            return false;
+        }
+        if (myPosition == null || myPosition.isBlank()) {
+            return true;
+        }
+        String participantPosition = participant.getTeamPosition();
+        return myPosition.equalsIgnoreCase(participantPosition != null ? participantPosition : "");
     }
     
     /**

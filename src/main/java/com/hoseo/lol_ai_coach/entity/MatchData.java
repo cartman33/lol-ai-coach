@@ -57,6 +57,9 @@ public class MatchData {
         private Integer assists;
         
         @Field(type = FieldType.Keyword)
+        private String teamPosition; // TOP, JUNGLE, MIDDLE, BOTTOM, UTILITY
+        
+        @Field(type = FieldType.Keyword)
         private String lane; // TOP, JUNGLE, MIDDLE, BOTTOM, NONE
         
         @Field(type = FieldType.Keyword)
