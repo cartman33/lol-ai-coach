@@ -12,44 +12,41 @@
 
 | 구분 | 기술 (Version) | 선정 이유 |
 | :--- | :--- | :--- |
-| **Backend** | Java 17, Spring Boot 3.x | 안정적인 서버 구축 및 Riot API 연동 |
-| **Database** | **Elasticsearch 8.x** | 대용량 게임 데이터의 실시간 집계(Aggregation) 및 검색 |
+| **Backend** | Java 17, Spring Boot 3.5.7 | 안정적인 서버 구축 및 Riot API 연동 |
+| **Database** | **Elasticsearch 8.11.1** | 대용량 게임 데이터의 실시간 집계(Aggregation) 및 검색 |
 | **Infra** | **Docker & Docker Compose** | ES, Kibana 등 개발 환경의 컨테이너화 및 배포 용이성 |
-| **AI** | **OpenAI API (or Mock)** | 데이터 기반의 자연어 전략 코칭 (RAG 구현) |
-| **Frontend** | Thymeleaf, Bootstrap | 빠르고 직관적인 웹 인터페이스 구현 |
-| **VCS** | Git | 형상 관리 |
+| **AI** | **Cursor & Google Gemini API** | **AI-Assisted Development(Cursor)** 및 **RAG 기반 전략 코칭(Gemini 2.0 Flash)** 구현 |
+| **Frontend** | Thymeleaf, Bootstrap 5 | 빠르고 직관적인 웹 인터페이스 구현 |
+| **VCS** | Git, GitHub | 형상 관리 및 협업 |
 
 ---
 
 ## 3. 시스템 아키텍처 (Architecture)
 
-1.  **Data Pipeline:** Riot API → Spring Boot (Crawler) → Elasticsearch (Index: matches)
+1.  **Data Pipeline:** Riot API → Spring Boot (Scheduler/Crawler) → Elasticsearch (Index: matches)
 2.  **Analysis Flow:** User Input → Spring Boot → Elasticsearch Query (Filtering & Aggregation) → Statistics Result
-3.  **AI Coaching:** Statistics Result → Prompt Engineering → ChatGPT API → Coaching Text Generation
+3.  **AI Coaching:** Statistics Result → Prompt Engineering → **Google Gemini API** → Coaching Text Generation
 
 ---
 
 ## 4. 주요 기능 (Key Features)
 
-### 1) 천상계 데이터 수집기 (Riot Crawler)
-* Riot API를 활용하여 챌린저/그랜드마스터 티어의 매치 데이터를 수집.
-* API Rate Limit(요청 제한)을 준수하는 스케줄링 로직 구현 (`Bucket4j` or `Thread.sleep`).
-* `PUUID` 기반의 정밀한 매치 조회 및 데이터 정제.
+### 1) 무한 데이터 수집기 (Infinite Crawler)
+* **@Scheduled**를 활용하여 서버 가동 중 2분마다 자동으로 천상계 데이터를 수집.
+* **Tier Cascading:** 챌린저 → 그랜드마스터 → 마스터 순으로 데이터를 순환 수집하여 표본 확보.
+* API Rate Limit(요청 제한)을 준수하는 안전한 로직 구현.
 
 ### 2) 맞춤형 챔피언 추천 (Smart Draft)
-* **Input:** 내 챔피언 폭(My Pool), 상대 챔피언(Enemy Pick).
-* **Logic:** Elasticsearch의 `Terms Aggregation`을 활용하여 내 챔피언 중 승률, 라인 킬 확률이 가장 높은 픽 추천.
+* **Input:** 내 챔피언 폭(My Pool), 상대 챔피언(Enemy Pick), 라인(Position).
+* **Logic:** Elasticsearch의 실시간 쿼리를 통해 **동일 포지션 매치업** 승률을 계산하여 최적의 픽 추천.
 
-### 3) AI 전략 코칭 (AI Strategy)
-* 추천된 챔피언의 핵심 아이템 트리, 룬, 상대법 데이터를 텍스트로 변환.
-* LLM(거대언어모델)을 통해 "3줄 요약 라인전 팁" 생성 및 제공. 
+### 3) AI 전략 코칭 (AI Strategy with Gemini)
+* **Google Gemini 2.0 Flash 모델**을 활용하여 데이터 기반의 맞춤형 조언 생성.
+* 데이터가 부족할 경우(Cold Start), AI의 일반적인 지식(Knowledge Base)을 활용하여 라인전 팁과 아이템 트리를 제공하는 **하이브리드 응답 시스템** 구현.
 
-* ### 4) 프론트엔드 최적화 (Frontend Optimization)
-* **Riot Data Dragon CDN 활용:**
-    * 챔피언 이미지 등 정적 리소스(Static Assets)를 서버에 직접 저장하지 않고, 라이엇의 CDN 주소를 활용하여 실시간 렌더링.
-    * 이를 통해 **서버 스토리지 용량을 절약**하고 **웹 로딩 속도를 최적화**.
-* **시각적 데이터 표현:**
-    * 승률 데이터를 Bootstrap Progress Bar 등을 활용해 직관적인 그래프로 시각화.
+### 4) 프론트엔드 최적화 (Frontend Optimization)
+* **Riot Data Dragon CDN 활용:** 챔피언 이미지를 서버에 저장하지 않고 실시간 CDN으로 로딩하여 서버 부하 감소.
+* **동적 UI:** 데이터 수집 현황에 따라 승률 그래프와 안내 메시지를 유동적으로 표시.
 
 ---
 
@@ -57,26 +54,26 @@
 
 ### 📅 1주차: 환경 구축 및 데이터 파이프라인
 * [x] Spring Boot 프로젝트 생성 및 환경 설정 (JDK 17, Gradle).
-* [x] Docker Compose를 이용한 Elasticsearch, Kibana 설치.
-* [ ] Riot API 연동 및 `RiotTest` 연결 확인.
-* [ ] **핵심:** `CrawlerService` 구현하여 챌린저 게임 데이터 1,000건 이상 수집 및 적재.
+* [x] Docker Compose를 이용한 Elasticsearch 8.11.1, Kibana 설치.
+* [x] Riot API 연동 및 Crawler 구현 (자동 수집 스케줄러 완성).
+* [x] 데이터 영구 저장을 위한 Docker Volume 설정.
 
 ### 📅 2주차: 검색 로직 및 AI 연동
-* [ ] Elasticsearch `MatchRepository` 구현 (복합 쿼리 작성).
-* [ ] 승률 계산 및 추천 알고리즘(Service 계층) 로직 구현.
-* [ ] ChatGPT API 연동 및 프롬프트 엔지니어링 테스트.
-* [ ] Console 상에서 입력/출력 테스트 완료.
+* [x] Elasticsearch `MatchRepository` 및 복합 쿼리 구현.
+* [x] 승률 계산 로직(AnalysisService) 구현 (라인/포지션 필터링 포함).
+* [x] **Google Gemini API** 연동 및 프롬프트 엔지니어링 최적화.
+* [x] 데이터 부족 시 AI가 대체 응답을 하는 예외 처리 로직 구현.
 
 ### 📅 3주차: 웹 프론트엔드 및 최종 리허설
-* [ ] Thymeleaf를 활용한 사용자 입력 화면(Input) 및 결과 화면(Result) 개발.
-* [ ] Bootstrap 적용으로 UI 개선.
-* [ ] 전체 시스템 통합 테스트 (E2E Test).
+* [x] Thymeleaf + Bootstrap을 활용한 반응형 웹 화면 개발.
+* [x] 챔피언 이미지 선택 및 멀티 탭(Tab) UI 구현.
+* [ ] 데이터 축적 후 전체 시스템 통합 테스트 (E2E Test) 및 버그 수정.
 * [ ] 최종 발표 자료(PPT) 작성 및 시연 영상 준비.
 
 ---
 
 ## 6. 예상되는 어려움 및 해결 방안
-* **Riot API 제한:** API Key가 만료되거나 요청 횟수 제한에 걸릴 수 있음.
-    * -> *해결:* `Thread.sleep`으로 요청 간격을 조절하고, 수집된 데이터는 DB에 영구 저장하여 API 의존도를 낮춤.
-* **데이터 부족:** 특정 챔피언 매치업 데이터가 부족할 수 있음.
-    * -> *해결:* 데이터가 없을 경우 '카운터 픽' 통계(전체 데이터)를 차순위로 보여주는 Fallback 로직 구현.
+* **Riot API 제한:** API Key가 24시간마다 만료됨.
+    * -> *해결:* `application.properties` 분리 및 재발급 프로세스 확립, 스케줄러에 Rate Limit 안전 장치 추가.
+* **초기 데이터 부족:** 특정 매치업 데이터가 없을 때 화면이 비어 보임.
+    * -> *해결:* **Hybrid Response 전략** 도입. 통계가 없으면 "수집 중" 배지를 띄우고, **Google Gemini AI**를 강제 호출하여 전략 팁이라도 제공함으로써 사용자 경험(UX) 유지.
