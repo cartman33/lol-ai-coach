@@ -244,7 +244,7 @@
                     <div class="vs-container">
                             <div class="champion-card">
                                 <img 
-                                    th:src="|https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/${dto.championKey}.png|"
+                                    th:src="|https://ddragon.leagueoflegends.com/cdn/${ddragonVersion}/img/champion/${dto.championKey}.png|"
                                     th:alt="${dto.championName}"
                                     class="champion-image"
                                     onerror="this.src='https://ddragon.leagueoflegends.com/cdn/img/champion/champion-placeholder.png'"
@@ -258,7 +258,7 @@
                             
                             <div class="champion-card">
                                 <img 
-                                    th:src="|https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/${enemyChampionKey}.png|"
+                                    th:src="|https://ddragon.leagueoflegends.com/cdn/${ddragonVersion}/img/champion/${enemyChampionKey}.png|"
                                     th:alt="${enemyChampionName}"
                                     class="champion-image"
                                     onerror="this.src='https://ddragon.leagueoflegends.com/cdn/img/champion/champion-placeholder.png'"

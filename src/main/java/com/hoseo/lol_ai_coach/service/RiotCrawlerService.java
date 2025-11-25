@@ -183,6 +183,7 @@ public class RiotCrawlerService {
                         .kills(p.path("kills").asInt())
                         .deaths(p.path("deaths").asInt())
                         .assists(p.path("assists").asInt())
+                        .teamPosition(p.path("teamPosition").asText("NONE"))
                         .lane(p.path("lane").asText("NONE"))
                         .role(p.path("role").asText("NONE"))
                         .totalDamageDealt(p.path("totalDamageDealtToChampions").asInt())

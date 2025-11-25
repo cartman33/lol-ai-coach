@@ -192,6 +192,8 @@ public class AnalysisService {
                 continue;
             }
             
+            // teamPosition 기반 매치업 필터링: 내 포지션과 상대방 포지션이 모두 일치해야 함
+            // 예: 내 포지션이 "TOP"이면 상대방도 "TOP"이어야 함 (getLane() 대신 getTeamPosition() 사용)
             if (!matchesPositionFilter(myParticipant, myPosition)
                 || !matchesPositionFilter(enemyParticipant, myPosition)) {
                 continue;
@@ -242,6 +244,12 @@ public class AnalysisService {
         return trimmed.isEmpty() ? null : trimmed.toUpperCase(Locale.ROOT);
     }
     
+    /**
+     * teamPosition 기반 포지션 필터링 (getLane() 대신 getTeamPosition() 사용)
+     * @param participant 참가자 정보
+     * @param myPosition 선택한 포지션 (예: "TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY")
+     * @return 포지션이 일치하면 true
+     */
     private boolean matchesPositionFilter(MatchData.Participant participant, String myPosition) {
         if (participant == null) {
             return false;
@@ -249,6 +257,7 @@ public class AnalysisService {
         if (myPosition == null || myPosition.isBlank()) {
             return true;
         }
+        // teamPosition 필드를 사용하여 포지션 비교 (lane 대신 teamPosition 사용)
         String participantPosition = participant.getTeamPosition();
         return myPosition.equalsIgnoreCase(participantPosition != null ? participantPosition : "");
     }

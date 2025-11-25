@@ -24,6 +24,7 @@ import java.util.Locale;
 public class AiCoachingService {
 
     private final ObjectMapper objectMapper;
+    private final ChampionUtil championUtil;
 
     @Value("${gemini.api.key:}")
     private String geminiApiKey;
@@ -44,8 +45,8 @@ public class AiCoachingService {
         String cleanApiKey = geminiApiKey.trim();
 
         try {
-            String myName = ChampionUtil.getChampionName(myChampionId);
-            String enemyName = ChampionUtil.getChampionName(enemyChampionId);
+            String myName = championUtil.getChampionName(myChampionId);
+            String enemyName = championUtil.getChampionName(enemyChampionId);
             String normalizedPosition = normalizePosition(myPosition);
             String positionSentence = buildPositionSentence(normalizedPosition, myName, enemyName);
 

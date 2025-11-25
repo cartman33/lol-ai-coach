@@ -22,6 +22,7 @@ public class CoachController {
     
     private final AnalysisService analysisService;
     private final AiCoachingService aiCoachingService;
+    private final ChampionUtil championUtil;
     
     /**
      * 메인 페이지 (입력 화면)
@@ -29,8 +30,10 @@ public class CoachController {
     @GetMapping("/")
     public String index(Model model) {
         // 모든 챔피언 목록을 ChampionDto 리스트로 전달
-        List<ChampionDto> champions = ChampionUtil.getAllChampionsDto();
+        List<ChampionDto> champions = championUtil.getAllChampions();
+        String ddragonVersion = championUtil.getDdragonVersion();
         model.addAttribute("champions", champions);
+        model.addAttribute("ddragonVersion", ddragonVersion);
         return "index";
     }
     
@@ -40,7 +43,7 @@ public class CoachController {
     @GetMapping("/api/champions")
     @ResponseBody
     public ResponseEntity<List<ChampionDto>> getChampions() {
-        return ResponseEntity.ok(ChampionUtil.getAllChampionsDto());
+        return ResponseEntity.ok(championUtil.getAllChampions());
     }
     
     /**
@@ -104,8 +107,8 @@ public class CoachController {
                     // RecommendationDto 생성
                     RecommendationDto recommendationDto = RecommendationDto.builder()
                         .championId(recommendedChampionId)
-                        .championName(ChampionUtil.getChampionName(recommendedChampionId))
-                        .championKey(ChampionUtil.getChampionKey(recommendedChampionId))
+                        .championName(championUtil.getChampionName(recommendedChampionId))
+                        .championKey(championUtil.getChampionKey(recommendedChampionId))
                         .winRate(bestResult.getWinRate())
                         .totalGames(bestResult.getTotalGames())
                         .wins(bestResult.getWins())
@@ -137,8 +140,8 @@ public class CoachController {
                         
                         RecommendationDto dto = RecommendationDto.builder()
                             .championId(champId)
-                            .championName(ChampionUtil.getChampionName(champId))
-                            .championKey(ChampionUtil.getChampionKey(champId))
+                            .championName(championUtil.getChampionName(champId))
+                            .championKey(championUtil.getChampionKey(champId))
                             .winRate(result.getWinRate())
                             .totalGames(result.getTotalGames())
                             .wins(result.getWins())
@@ -154,8 +157,12 @@ public class CoachController {
                     }
                     
                     // 상대 챔피언 정보도 추가
-                    String enemyChampionName = ChampionUtil.getChampionName(enemyChampionId);
-                    String enemyChampionKey = ChampionUtil.getChampionKey(enemyChampionId);
+                    String enemyChampionName = championUtil.getChampionName(enemyChampionId);
+                    String enemyChampionKey = championUtil.getChampionKey(enemyChampionId);
+                    
+                    // Data Dragon 버전 전달
+                    String ddragonVersion = championUtil.getDdragonVersion();
+                    model.addAttribute("ddragonVersion", ddragonVersion);
                     
                     model.addAttribute("recommendation", recommendationDto);
                     model.addAttribute("allResults", allResultsDto);
