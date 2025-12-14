@@ -19,6 +19,8 @@ services:
       - "9200:9200"
     volumes:
       - es-data:/usr/share/elasticsearch/data
+    env_file:
+      - .env
 
   kibana:
     image: docker.elastic.co/kibana/kibana:8.11.1
@@ -29,6 +31,21 @@ services:
       - ELASTICSEARCH_HOSTS=http://es:9200
     depends_on:
       - es
+    env_file:
+      - .env
+
+  # 👇 여기 백엔드 설정이 추가되었습니다! 👇
+  lol-ai-coach:
+    build: .
+    container_name: lol-ai-coach
+    ports:
+      - "80:8080"  # 외부(80) -> 내부(8080) 연결
+    env_file:
+      - .env
+    depends_on:
+      - es
+    environment:
+      - SPRING_ELASTICSEARCH_URIS=http://es:9200
 
 volumes:
   es-data:

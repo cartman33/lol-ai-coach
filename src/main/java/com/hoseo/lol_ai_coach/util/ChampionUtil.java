@@ -19,6 +19,12 @@ import java.util.*;
 @Component
 public class ChampionUtil {
     
+    // 신규 챔피언 ID 상수 (TODO: 실제 Riot ID 확인 후 변경)
+    // 임시 ID 부여 (서로 달라야 함!)
+    public static final int MEL_ID = 99001;
+    public static final int YUNARA_ID = 99002;
+    public static final int JAHEN_ID = 99003;
+    
     // 챔피언 ID -> 영어 이름(Key) 매핑
     private static final Map<Integer, String> CHAMPION_ID_TO_KEY = new HashMap<>();
     
@@ -85,6 +91,9 @@ public class ChampionUtil {
                 // 수동 보정 적용
                 applyManualOverrides();
                 
+                // 신규 챔피언 커스텀 매핑 추가
+                addCustomMappings();
+                
                 log.info("✅ 챔피언 데이터 초기화 완료 (총 {}개)", CHAMPION_ID_TO_KEY.size());
             } else {
                 log.error("❌ API 호출 실패: HTTP {}", connection.getResponseCode());
@@ -106,15 +115,6 @@ public class ChampionUtil {
         
         // 크산테 (K'Sante): ID 897
         overrideChampion(897, "KSante", "크산테");
-        
-        // 자헨 (Zaahen): 2025년 11월 신규 - ID 확인 필요 (일단 주석 처리)
-        // overrideChampion(XXX, "Zaahen", "자헨");
-        
-        // 유나라 (Yunara): 2025년 7월 - ID 확인 필요 (일단 주석 처리)
-        // overrideChampion(XXX, "Yunara", "유나라");
-        
-        // 멜 (Mel): 2025년 1월 - ID 확인 필요 (일단 주석 처리)
-        // overrideChampion(XXX, "Mel", "멜");
         
         // 암베사 (Ambessa): ID 799
         overrideChampion(799, "Ambessa", "암베사");
@@ -141,6 +141,31 @@ public class ChampionUtil {
         CHAMPION_ID_TO_KEY.put(id, key);
         CHAMPION_ID_TO_NAME.put(id, name);
         log.debug("  - 보정: ID={}, Key={}, Name={}", id, key, name);
+    }
+    
+    /**
+     * 신규 챔피언(멜, 유나라, 자헨) 커스텀 매핑을 추가합니다.
+     * 로컬 이미지 경로를 사용하여 CDN에 없는 챔피언을 지원합니다.
+     */
+    private void addCustomMappings() {
+        log.info("🔧 신규 챔피언 커스텀 매핑 추가 중...");
+        
+        // 멜 (Mel): 로컬 이미지 경로 사용
+        CHAMPION_ID_TO_KEY.put(MEL_ID, "/images/custom/Mel.png");
+        CHAMPION_ID_TO_NAME.put(MEL_ID, "멜");
+        log.info("  - 멜 (Mel) 매핑 추가: ID={}, 이미지={}", MEL_ID, "/images/custom/Mel.png");
+        
+        // 유나라 (Yunara): 로컬 이미지 경로 사용
+        CHAMPION_ID_TO_KEY.put(YUNARA_ID, "/images/custom/Yunara.png");
+        CHAMPION_ID_TO_NAME.put(YUNARA_ID, "유나라");
+        log.info("  - 유나라 (Yunara) 매핑 추가: ID={}, 이미지={}", YUNARA_ID, "/images/custom/Yunara.png");
+        
+        // 자헨 (Jahen): 로컬 이미지 경로 사용
+        CHAMPION_ID_TO_KEY.put(JAHEN_ID, "/images/custom/Jahen.png");
+        CHAMPION_ID_TO_NAME.put(JAHEN_ID, "자헨");
+        log.info("  - 자헨 (Jahen) 매핑 추가: ID={}, 이미지={}", JAHEN_ID, "/images/custom/Jahen.png");
+        
+        log.info("✅ 신규 챔피언 커스텀 매핑 완료");
     }
     
     /**
@@ -227,9 +252,18 @@ public class ChampionUtil {
     
     /**
      * 챔피언 이미지 URL을 생성합니다 (영어 Key 사용).
+     * 로컬 이미지 경로(/로 시작)인 경우 그대로 반환하고, 
+     * 그 외의 경우 CDN URL을 생성합니다.
      */
     public String getChampionImageUrl(Integer championId) {
         String championKey = getChampionKey(championId);
+        
+        // 로컬 이미지 경로인 경우 (커스텀 챔피언)
+        if (championKey != null && championKey.startsWith("/")) {
+            return championKey;
+        }
+        
+        // CDN 이미지 경로 생성
         return String.format(
             "https://ddragon.leagueoflegends.com/cdn/%s/img/champion/%s.png",
             ddragonVersion, championKey
