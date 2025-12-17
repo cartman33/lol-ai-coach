@@ -190,6 +190,13 @@ public class RiotCrawlerService {
                         .totalDamageTaken(p.path("totalDamageTaken").asInt())
                         .goldEarned(p.path("goldEarned").asInt())
                         .level(p.path("champLevel").asInt())
+                        // 아이템 슬롯 정보 (item0 ~ item5)
+                        .item0(p.path("item0").asInt(0))
+                        .item1(p.path("item1").asInt(0))
+                        .item2(p.path("item2").asInt(0))
+                        .item3(p.path("item3").asInt(0))
+                        .item4(p.path("item4").asInt(0))
+                        .item5(p.path("item5").asInt(0))
                         .build());
             }
         }

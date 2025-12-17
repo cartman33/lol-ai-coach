@@ -76,6 +76,25 @@ public class MatchData {
         
         @Field(type = FieldType.Integer)
         private Integer level;
+
+        // 참가자가 구매한 아이템 슬롯 (Riot API: item0 ~ item5)
+        @Field(type = FieldType.Integer)
+        private Integer item0;
+
+        @Field(type = FieldType.Integer)
+        private Integer item1;
+
+        @Field(type = FieldType.Integer)
+        private Integer item2;
+
+        @Field(type = FieldType.Integer)
+        private Integer item3;
+
+        @Field(type = FieldType.Integer)
+        private Integer item4;
+
+        @Field(type = FieldType.Integer)
+        private Integer item5;
     }
 }
 

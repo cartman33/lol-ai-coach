@@ -21,9 +21,9 @@ public class ChampionUtil {
     
     // 신규 챔피언 ID 상수 (TODO: 실제 Riot ID 확인 후 변경)
     // 임시 ID 부여 (서로 달라야 함!)
-    public static final int MEL_ID = 99001;
-    public static final int YUNARA_ID = 99002;
-    public static final int JAHEN_ID = 99003;
+    public static final int MEL_ID = 800;
+    public static final int YUNARA_ID = 804;
+    public static final int JAHEN_ID = 904;
     
     // 챔피언 ID -> 영어 이름(Key) 매핑
     private static final Map<Integer, String> CHAMPION_ID_TO_KEY = new HashMap<>();
