@@ -4,6 +4,7 @@ import com.hoseo.lol_ai_coach.dto.ChampionDto;
 import com.hoseo.lol_ai_coach.dto.RecommendationDto;
 import com.hoseo.lol_ai_coach.service.AiCoachingService;
 import com.hoseo.lol_ai_coach.service.AnalysisService;
+import com.hoseo.lol_ai_coach.service.ItemMetadataService;
 import com.hoseo.lol_ai_coach.util.ChampionUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +24,7 @@ public class CoachController {
     private final AnalysisService analysisService;
     private final AiCoachingService aiCoachingService;
     private final ChampionUtil championUtil;
+    private final ItemMetadataService itemMetadataService;
     // TODO: 향후 Riot Data Dragon item.json을 사용하는 ItemUtil로 분리 가능
     
     /**
@@ -200,7 +202,8 @@ public class CoachController {
 
     /**
      * 코어 아이템 ID 리스트를 사람이 읽기 좋은 이름 문자열로 변환합니다.
-     * 현재는 간단한 매핑만 제공하며, 매핑에 없는 아이템은 "아이템(ID)" 형태로 표기합니다.
+     * ItemMetadataService를 사용하여 Data Dragon API에서 로드한 정확한 한글 이름을 사용합니다.
+     * 매핑에 없는 아이템은 "아이템(ID)" 형태로 표기되며, 이후 AI 응답에서 치환됩니다.
      */
     private String buildCoreItemNames(List<Integer> coreItemIds) {
         if (coreItemIds == null || coreItemIds.isEmpty()) {
@@ -208,19 +211,21 @@ public class CoachController {
             return null;
         }
 
-        Map<Integer, String> itemNameMap = new HashMap<>();
-        // 예시: 일부 대표적인 아이템 이름 매핑 (필요시 확장 가능)
-        itemNameMap.put(6632, "발걸음 분쇄기");
-        itemNameMap.put(3078, "삼위일체");
-        itemNameMap.put(6673, "불멸의 철갑궁");
-        itemNameMap.put(6671, "월식");
-        itemNameMap.put(6655, "루덴의 동반자");
-        itemNameMap.put(6653, "리안드리의 고통");
-
-        String joined = coreItemIds.stream()
-                .filter(Objects::nonNull)
-                .filter(id -> id > 0)
-                .map(id -> itemNameMap.getOrDefault(id, "아이템(" + id + ")"))
+        // ItemMetadataService를 사용하여 아이템 ID를 한글 이름으로 변환
+        List<String> itemNames = itemMetadataService.getItemNames(coreItemIds);
+        
+        // 매핑되지 않은 아이템은 "아이템(ID)" 형태로 추가
+        List<String> result = new ArrayList<>(itemNames);
+        for (Integer itemId : coreItemIds) {
+            if (itemId != null && itemId > 0) {
+                String name = itemMetadataService.getItemName(itemId);
+                if (name == null || name.isEmpty()) {
+                    result.add("아이템(" + itemId + ")");
+                }
+            }
+        }
+        
+        String joined = result.stream()
                 .distinct()
                 .collect(Collectors.joining(", "));
         
