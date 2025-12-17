@@ -25,6 +25,7 @@ public class AiCoachingService {
 
     private final ObjectMapper objectMapper;
     private final ChampionUtil championUtil;
+    private final ItemMetadataService itemMetadataService;
 
     @Value("${gemini.api.key:}")
     private String geminiApiKey;
@@ -157,7 +158,9 @@ public class AiCoachingService {
                 if (candidates.isArray() && candidates.size() > 0) {
                     JsonNode textNode = candidates.get(0).path("content").path("parts").get(0).path("text");
                     if (!textNode.isMissingNode()) {
-                        return textNode.asText();
+                        String rawText = textNode.asText();
+                        // AI 응답 텍스트에서 "아이템(숫자ID)" 패턴을 한글 이름으로 치환
+                        return itemMetadataService.replaceItemIdsWithNames(rawText);
                     }
                 }
                 return "🤖 AI 응답 형식 오류";
