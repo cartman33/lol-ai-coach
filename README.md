@@ -107,7 +107,11 @@ flowchart LR
 
 ### 1. 환경 변수
 
-프로젝트 루트에 `.env` 파일을 만듭니다.
+템플릿을 복사해 `.env` 파일을 만들고 키를 채웁니다. `.env`는 커밋되지 않습니다.
+
+```bash
+cp .env.template .env
+```
 
 ```properties
 RIOT_API_KEY=

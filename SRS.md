@@ -526,10 +526,10 @@
 - **코드 참조**:
 ```14:25:lol-ai-coach/src/main/resources/application.properties
 # 4. Riot API 키 설정
-riot.api.key=RGAPI-0d4274d4-d51d-47ed-af2b-d9048d1e6ff7
+riot.api.key=${RIOT_API_KEY:}
 
 # 5. Google Gemini API ? ?? (???)
-gemini.api.key=AIzaSyAH4S8w_vm4glerPwG14y38XsDoYzmjRiM
+gemini.api.key=${GOOGLE_API_KEY:}
 
 # Thymeleaf ?? (?? ??)
 spring.thymeleaf.prefix=classpath:/templates/
