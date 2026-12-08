@@ -7,8 +7,12 @@ import java.net.URL;
 
 public class RiotTest {
     public static void main(String[] args) {
-        // 아까 그 키를 다시 넣어주세요!
-        String myApiKey = "RGAPI-4ee581bb-42f1-4443-8ff3-77d53b49a5a6";
+        // API 키는 코드에 적지 않고 환경 변수 RIOT_API_KEY에서 읽습니다.
+        String myApiKey = System.getenv("RIOT_API_KEY");
+        if (myApiKey == null || myApiKey.isBlank()) {
+            System.out.println("환경 변수 RIOT_API_KEY가 설정되지 않았습니다.");
+            return;
+        }
 
         try {
             System.out.println(">>> 챌린저 리그 정보를 요청합니다...");
